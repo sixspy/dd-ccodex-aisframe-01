@@ -45,7 +45,15 @@ pytest -q
 python scripts/count_loc.py
 ```
 
-夹具：`fixtures/vdm_samples.txt`（样例 VDM 行）、`fixtures/seed.json`（冷启动时隙与航迹）。
+夹具：`fixtures/vdm_samples.txt`（样例 VDM 行）、`fixtures/seed.json`（冷启动时隙与航迹）、
+`fixtures/ais_arm_01.txt`（aisframe-01 缺填充位复现样本，生成器 `scripts/gen_ais_arm_01.py`）。
+
+## aisframe-01 锁定口径
+
+六比特装甲缺填充位按**乙路径**处理（见 `docs/aisframe-01-decision.md`）：缺口帧在
+`armoring/fill_policy.py` 统一判定后拒译，剥离进装甲草稿廊（`armor_drafts` 表）持久化
+计数，禁升时隙航迹册；同批合规帧照常落册。VDM 预览、雷达装甲完整面、时隙航迹三面
+同源亮红，甲路径整批连坐已否决且不得改口。
 
 ## 与姊妹母仓差异
 

@@ -1,6 +1,8 @@
 """ITU-R M.1371 六比特装甲与还原。"""
 from __future__ import annotations
 
+from aisframe.armoring.fill_policy import assess_fill
+
 _ARMOR_OFFSETS = (48, 56, 64, 96)
 
 
@@ -64,15 +66,10 @@ def _value_to_bits(value: int, width: int) -> list[int]:
     return rows
 
 
-def padding_status(armored: str, expected_fill_bits: int) -> dict:
-    """检查尾部填充是否符合登记。"""
-    bits = sum(6 for ch in armored if ch != ",")
-    mod8 = bits % 8
-    fill = (8 - mod8) % 8
-    return {
-        "total_sixbit_chars": len([c for c in armored if c != ","]),
-        "payload_bits": bits,
-        "implicit_fill_bits": fill,
-        "expected_fill_bits": expected_fill_bits,
-        "aligned": fill == (expected_fill_bits % 8),
-    }
+def padding_status(armored: str, expected_fill_bits: int = 0) -> dict:
+    """尾部填充检查，结论统一取自 ``fill_policy.assess_fill``。
+
+    ``expected_fill_bits`` 即 VDM 行尾声明的填充位数（兼容旧参数名）。
+    """
+    verdict = assess_fill(armored, expected_fill_bits)
+    return verdict.to_dict()

@@ -16,7 +16,13 @@ from aisframe.fields.field_registry_lexicon import export_flat, registry_stats
 from aisframe.ingest.pipeline import IngestPipeline
 from aisframe.ingest.validators import validate_source_name, validate_text_bulk
 from aisframe.settings import SESSION_COOKIE, repo_root
-from aisframe.store.repos import IngestRepo, MessageRepo, SlotRepo, TrackRepo
+from aisframe.store.repos import (
+    ArmorDraftRepo,
+    IngestRepo,
+    MessageRepo,
+    SlotRepo,
+    TrackRepo,
+)
 from aisframe.timeline.plot_policy import evaluate_plot_queue
 from aisframe.timeline.tracks import TrackBook, TrackPoint
 from aisframe.armoring.pipeline import armor_pipeline
@@ -104,12 +110,40 @@ def create_app() -> FastAPI:
     ):
         parsed = parse_vdm_line(line)
         if parsed is None:
-            return {"ok": False, "message": "无法解析 VDM 行"}
-        armor = armor_pipeline(line, parsed.payload, strict_crc=strict_crc)
+            return {"ok": False, "green": False, "message": "无法解析 VDM 行"}
+        # 预览与摄入、航迹册共用同一填充判定源，缺口帧在预览栏即亮红，杜绝假绿。
+        armor = armor_pipeline(
+            line,
+            parsed.payload,
+            declared_fill_bits=parsed.fill_bits,
+            strict_crc=strict_crc,
+        )
         if not armor.ok:
-            return {"ok": False, "message": armor.message}
+            return {
+                "ok": False,
+                "green": False,
+                "message": armor.message,
+                "fill_report": armor.fill_report,
+                "fill_gap": armor.fill_gap,
+            }
         decoded = decode_common(armor.payload)
-        return {"ok": True, "decoded": decoded, "fill_report": armor.fill_report}
+        return {
+            "ok": True,
+            "green": True,
+            "decoded": decoded,
+            "fill_report": armor.fill_report,
+            "fill_gap": False,
+        }
+
+    @app.get("/api/armor/drafts")
+    def armor_drafts(profile: dict = Depends(require_operator)):
+        repo = ArmorDraftRepo(get_store())
+        return {
+            "ok": True,
+            "items": repo.list_all(),
+            "count": repo.count(),
+            "occurrences": repo.total_occurrences(),
+        }
 
     @app.post("/api/vdm/reassemble-demo")
     async def reassemble_demo(
@@ -169,6 +203,14 @@ def create_app() -> FastAPI:
             )
         candidates = book.plot_candidates()
         policy = evaluate_plot_queue(candidates)
+        # 装甲完整面：草稿廊存在缺填充帧时，绘图面与 VDM 预览、航迹册同亮红，不搞假绿。
+        armor_repo = ArmorDraftRepo(get_store())
+        gap_occurrences = armor_repo.total_occurrences()
+        policy["armor_gap_occurrences"] = gap_occurrences
+        policy["armor_integrity_green"] = gap_occurrences == 0
+        if gap_occurrences:
+            policy["display_green"] = False
+            policy["policy_hint"] = f"装甲缺口 {gap_occurrences} 帧在廊，拒升航迹册"
         return {"ok": True, "policy": policy, "items": candidates}
 
     app.mount("/assets", StaticFiles(directory=str(static_root / "assets")), name="assets")

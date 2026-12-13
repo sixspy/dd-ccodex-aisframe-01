@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS ingest_jobs (
     line_count INTEGER NOT NULL,
     ok_count INTEGER NOT NULL,
     fail_count INTEGER NOT NULL,
+    quarantined_count INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     FOREIGN KEY (operator_id) REFERENCES operators(id)
 );
@@ -62,6 +63,21 @@ CREATE TABLE IF NOT EXISTS assembly_drafts (
     part_count INTEGER NOT NULL,
     status TEXT NOT NULL,
     detail TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS armor_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fingerprint TEXT NOT NULL UNIQUE,
+    job_key TEXT,
+    seq_key TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    armored_text TEXT NOT NULL,
+    declared_fill_bits INTEGER NOT NULL,
+    implicit_fill_bits INTEGER NOT NULL,
+    reject_reason TEXT NOT NULL,
+    occurrence_count INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
 """

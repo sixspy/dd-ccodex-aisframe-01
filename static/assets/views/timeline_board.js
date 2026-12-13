@@ -4,7 +4,7 @@ export const TimelineBoardView = {
   name: "TimelineBoardView",
   props: { apiFetch: { type: Function, required: true } },
   data() {
-    return { slots: [], draft: [], formal: [] };
+    return { slots: [], draft: [], formal: [], armorGaps: [] };
   },
   async mounted() {
     await this.reload();
@@ -20,6 +20,8 @@ export const TimelineBoardView = {
       if (d.ok) this.draft = d.items;
       const f = await this.apiFetch("/api/timeline/tracks?layer=formal");
       if (f.ok) this.formal = f.items;
+      const g = await this.apiFetch("/api/armor/drafts");
+      if (g.ok) this.armorGaps = g.items;
     },
   },
   template: `
@@ -63,5 +65,27 @@ export const TimelineBoardView = {
         </tbody>
       </table>
     </div>
+  </div>
+  <div class="card" style="margin-top:1rem">
+    <h2>装甲缺口账实（禁升航迹册 · 乙路径）</h2>
+    <p>
+      缺填充位六比特装甲只在装甲草稿廊挂起计数，不进入上方时隙册与航迹分层。
+      <span class="badge" :class="armorGaps.length === 0 ? 'ok' : 'warn'">
+        廊内 {{ armorGaps.length }} 型缺口装甲
+      </span>
+    </p>
+    <table>
+      <thead><tr><th>信道</th><th>装甲串</th><th>声明/应补填充位</th><th>拒因</th><th>累计帧次</th></tr></thead>
+      <tbody>
+        <tr v-for="row in armorGaps" :key="row.id">
+          <td>{{ row.channel }}</td>
+          <td style="font-family:monospace;font-size:0.8rem">{{ row.armored_text }}</td>
+          <td>{{ row.declared_fill_bits }} / {{ row.implicit_fill_bits }}</td>
+          <td>{{ row.reject_reason }}</td>
+          <td>{{ row.occurrence_count }}</td>
+        </tr>
+        <tr v-if="armorGaps.length === 0"><td colspan="5" class="muted">无缺口装甲，航迹账实齐套</td></tr>
+      </tbody>
+    </table>
   </div>`,
 };
